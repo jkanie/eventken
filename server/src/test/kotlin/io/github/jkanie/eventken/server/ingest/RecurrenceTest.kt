@@ -216,6 +216,27 @@ class RecurrenceTest {
     }
 
     @Test
+    fun aYearlyRuleWithoutBymonthCoversTheWholeYear() {
+        // RFC 5545 expands BYMONTHDAY and BYDAY over the year when BYMONTH is absent. These stayed in the
+        // month of DTSTART before. python-dateutil gives the same dates.
+        assertEquals(
+            listOf("2027-07-01", "2027-08-01", "2027-09-01"),
+            dates("FREQ=YEARLY;BYMONTHDAY=1;COUNT=3", "2027-07-01"),
+        )
+        assertEquals(
+            listOf("2027-12-24", "2027-12-31", "2028-01-07"),
+            dates("FREQ=YEARLY;BYDAY=FR;COUNT=3", "2027-12-24"),
+        )
+        // The 30th of any month that falls on a Tuesday.
+        assertEquals(
+            listOf("2027-11-30", "2028-05-30", "2029-01-30"),
+            dates("FREQ=YEARLY;BYMONTHDAY=30;BYDAY=TU;COUNT=3", "2027-11-30"),
+        )
+        // A plain yearly rule still repeats on the date of DTSTART.
+        assertEquals(listOf("2027-07-15", "2028-07-15"), dates("FREQ=YEARLY;COUNT=2", "2027-07-15"))
+    }
+
+    @Test
     fun rulePartsThatAreNotExpandedOrAreMalformed() {
         for (rule in listOf(
             "FREQ=HOURLY",

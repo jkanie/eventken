@@ -116,7 +116,12 @@ internal data class RecurrenceRule(
                 Freq.YEARLY -> {
                     val year = first.year + steps
                     if (year > MAX_YEAR) return null
-                    val months = byMonth.ifEmpty { listOf(first.monthValue) }.sorted()
+                    // RFC 5545 expands BYDAY and BYMONTHDAY over the whole year when BYMONTH is absent:
+                    // FREQ=YEARLY;BYMONTHDAY=1 is the 1st of every month. Only a plain yearly rule stays in the month of DTSTART.
+                    val months =
+                        byMonth
+                            .ifEmpty { if (byDay.isEmpty() && byMonthDay.isEmpty()) listOf(first.monthValue) else (1..12).toList() }
+                            .sorted()
                     months.flatMap { daysInMonth(YearMonth.of(year.toInt(), it), first) }
                 }
             }

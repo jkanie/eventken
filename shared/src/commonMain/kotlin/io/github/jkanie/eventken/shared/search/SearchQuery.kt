@@ -55,6 +55,8 @@ data class SearchQuery(
     fun problems(): List<String> {
         val problems = mutableListOf<String>()
         if (text != null && text.length > MAX_TEXT) problems += "q must be at most $MAX_TEXT characters."
+        // PostgreSQL text cannot hold a NUL character, so the server could not run the search.
+        if (text != null && NUL in text) problems += "q must not hold a NUL character."
         if ((latitude == null) != (longitude == null)) problems += "lat and lon go together: give both or neither."
         if (latitude != null && latitude !in -90.0..90.0) problems += "lat must be between -90 and 90."
         if (longitude != null && longitude !in -180.0..180.0) problems += "lon must be between -180 and 180."
@@ -64,6 +66,7 @@ data class SearchQuery(
         }
         if (from != null && to != null && from > to) problems += "from must not be after to."
         if (categories.size > MAX_CATEGORIES) problems += "At most $MAX_CATEGORIES categories."
+        if (categories.any { NUL in it }) problems += "A category must not hold a NUL character."
         if (limit !in 1..MAX_LIMIT) problems += "limit must be between 1 and $MAX_LIMIT."
         if (offset !in 0..MAX_OFFSET) problems += "offset must be between 0 and $MAX_OFFSET."
         if (sort == SortOrder.RELEVANCE && text.isNullOrBlank()) problems += "sort=relevance needs q."
@@ -139,6 +142,9 @@ data class SearchQuery(
         const val MAX_TEXT = 200
         const val MAX_CATEGORIES = 10
         const val MAX_RADIUS_KM = 500.0
+
+        /** The 1 character that PostgreSQL text refuses. */
+        const val NUL = '\u0000'
 
         fun builder() = Builder()
 

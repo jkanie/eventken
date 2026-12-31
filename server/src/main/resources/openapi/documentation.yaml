@@ -239,7 +239,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Feed" }
-        "400": { description: "The body has no defaultCategory, or it is not a string or null." }
+        "400": { description: "The body is not JSON or has no defaultCategory. Or defaultCategory is not a string or null, or it holds a NUL character." }
         "401": { $ref: "#/components/responses/Unauthorised" }
         "404": { description: No such feed. }
         "503": { $ref: "#/components/responses/AdminDisabled" }

@@ -110,6 +110,16 @@ class SearchQueryTest {
     }
 
     @Test
+    fun nulCharactersAreRefused() {
+        val error =
+            assertFailsWith<InvalidSearchQuery> {
+                SearchQuery.fromParameters { mapOf("q" to listOf("a\u0000b"), "category" to listOf("music,\u0000x"))[it].orEmpty() }
+            }
+        assertEquals(listOf("q must not hold a NUL character.", "A category must not hold a NUL character."), error.problems)
+        assertFailsWith<InvalidSearchQuery> { SearchQuery.builder().text("\u0000").build() }
+    }
+
+    @Test
     fun nextPageMovesTheOffset() {
         assertEquals(40, SearchQuery(limit = 20, offset = 20).nextPage().offset)
     }

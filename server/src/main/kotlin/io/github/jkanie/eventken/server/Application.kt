@@ -20,6 +20,7 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
@@ -75,6 +76,8 @@ fun Application.eventken(
         exception<SerializationException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ApiError("bad_request", "The request body is not valid JSON for this endpoint."))
         }
+        // No body, or a body sent as another type than application/json.
+        exception<ContentTransformationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, notJson) }
         exception<Throwable> { call, e ->
             log.error("Request failed", e)
             call.respond(HttpStatusCode.InternalServerError, ApiError("internal", "Something went wrong on the server."))
@@ -220,6 +223,7 @@ fun Application.eventken(
                     // The guard runs again on every fetch. This first check gives the admin an answer straight away.
                     val url = services.guard.checkUrl(body.url).toString()
                     val category = body.defaultCategory?.let(SearchQuery::normaliseCategory)?.ifEmpty { null }
+                    if (category != null && SearchQuery.NUL in category) return@post call.respond(HttpStatusCode.BadRequest, nulCategory)
                     call.respond(HttpStatusCode.Created, services.feeds.create(url, body.kind, category))
                 }
 
@@ -242,6 +246,7 @@ fun Application.eventken(
                     // Normalised as when the feed is added. Events already stored keep their categories until the
                     // next fetch of the feed.
                     val category = (value as? JsonPrimitive)?.contentOrNull?.let(SearchQuery::normaliseCategory)?.ifEmpty { null }
+                    if (category != null && SearchQuery.NUL in category) return@put call.respond(HttpStatusCode.BadRequest, nulCategory)
                     if (!services.feeds.setDefaultCategory(id, category)) return@put call.notFound("feed")
                     call.respond(services.feeds.find(id)!!.feed)
                 }
@@ -270,6 +275,11 @@ fun Application.eventken(
         }
     }
 }
+
+private val notJson = ApiError("bad_request", "Send the request body as JSON, with Content-Type: application/json.")
+
+/** PostgreSQL text cannot hold a NUL character, so such a category is refused before it is stored. */
+private val nulCategory = ApiError("bad_request", "defaultCategory must not hold a NUL character.")
 
 private fun RoutingCall.longParameter(name: String): Long? = parameters[name]?.toLongOrNull()
 

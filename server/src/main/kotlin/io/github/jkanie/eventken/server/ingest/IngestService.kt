@@ -120,10 +120,12 @@ class IngestService(
         body: String,
         url: String,
     ): List<ParsedEvent> {
+        // PostgreSQL text cannot hold a NUL character. 1 in a UID, a category or a URL made the whole feed fail to store.
+        val text = body.replace(SearchQuery.NUL.toString(), "")
         val events =
             when (feed.kind) {
-                FeedKind.ICAL -> icsParser.parse(body)
-                FeedKind.JSONLD -> jsonLdParser.parse(body, url)
+                FeedKind.ICAL -> icsParser.parse(text)
+                FeedKind.JSONLD -> jsonLdParser.parse(text, url)
             }
         if (events.size > MAX_EVENTS_PER_FEED) throw FeedParseException("Feed has ${events.size} events, more than $MAX_EVENTS_PER_FEED.")
         val category = feed.defaultCategory?.let(SearchQuery::normaliseCategory)?.ifEmpty { null }

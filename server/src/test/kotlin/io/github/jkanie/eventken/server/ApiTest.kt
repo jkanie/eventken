@@ -447,6 +447,58 @@ class ApiTest {
         }
 
     @Test
+    fun nulCharactersAndBodiesThatAreNotJsonGet400() =
+        api { services, _ ->
+            // PostgreSQL text cannot hold a NUL character. Each of these got 500 before.
+            for (path in listOf("/api/events?q=a%00b", "/api/events?category=%00", "/api/events/calendar.ics?q=%00")) {
+                val response = client.get(path)
+                assertEquals(HttpStatusCode.BadRequest, response.status, path)
+                assertTrue(response.bodyAsText().contains("NUL character"), path)
+            }
+            val feed = services.feeds.create("https://example.org/a.ics", FeedKind.ICAL, "music")
+            val nulCategory = """{"error":"bad_request","message":"defaultCategory must not hold a NUL character."}"""
+            val put =
+                client.put("/api/admin/feeds/${feed.id}/category") {
+                    bearerAuth(token)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"defaultCategory":"a\u0000b"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, put.status)
+            assertEquals(nulCategory, put.bodyAsText())
+            val post =
+                client.post("/api/admin/feeds") {
+                    bearerAuth(token)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"url":"https://example.org/b.ics","kind":"ICAL","defaultCategory":"\u0000"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, post.status)
+            assertEquals(nulCategory, post.bodyAsText())
+
+            // No body, or a body that is not sent as JSON.
+            val notJson = """{"error":"bad_request","message":"Send the request body as JSON, with Content-Type: application/json."}"""
+            val empty = client.put("/api/admin/feeds/${feed.id}/category") { bearerAuth(token) }
+            assertEquals(HttpStatusCode.BadRequest, empty.status)
+            assertEquals(notJson, empty.bodyAsText())
+            val text =
+                client.post("/api/admin/feeds") {
+                    bearerAuth(token)
+                    contentType(ContentType.Text.Plain)
+                    setBody("https://example.org/b.ics")
+                }
+            assertEquals(HttpStatusCode.BadRequest, text.status)
+            assertEquals(notJson, text.bodyAsText())
+
+            // Nothing was stored or changed.
+            assertEquals(listOf(feed.id), services.feeds.list().map { it.id })
+            assertEquals(
+                "music",
+                services.feeds
+                    .find(feed.id)!!
+                    .feed.defaultCategory,
+            )
+        }
+
+    @Test
     fun feedsAreAddedFetchedOverHttpAndRemoved() =
         FixtureServer().use { fixtures ->
             api(ServerConfig(adminToken = token, allowPrivateTargets = true)) { services, eventken ->

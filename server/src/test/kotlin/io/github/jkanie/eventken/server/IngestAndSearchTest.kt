@@ -155,6 +155,56 @@ class IngestAndSearchTest {
         }
 
     @Test
+    fun aNulCharacterInAFeedIsDropped() =
+        runBlocking {
+            // Each of these lines made the whole feed fail to store before.
+            val feed = services.feeds.list().first { it.url.endsWith("saltwater-running-club.ics") }
+            val ics =
+                listOf(
+                    "BEGIN:VCALENDAR",
+                    "BEGIN:VEVENT",
+                    "UID:nul\u0000-test@example.org",
+                    "DTSTART:20270710T180000Z",
+                    "SUMMARY:Harbour\u0000 Swim",
+                    "CATEGORIES:swim\u0000ming",
+                    "URL:https://example.org/swim\u0000",
+                    "END:VEVENT",
+                    "END:VCALENDAR",
+                ).joinToString("\r\n")
+            val events = services.ingest.parse(feed, ics, feed.url)
+            services.ingest.store(feed, events)
+            val event = events.single()
+            assertEquals("nul-test@example.org", event.externalId)
+            assertEquals(listOf("swimming"), event.categories)
+            assertEquals("https://example.org/swim", event.url)
+            assertEquals(listOf("Harbour Swim"), titles(SearchQuery(text = "harbour swim")))
+        }
+
+    @Test
+    fun coordinatesNearZeroDoNotStopTheSearch() =
+        runBlocking {
+            // PostgreSQL refused these with "value out of range: underflow", which gave 500.
+            val tiny = SearchQuery(latitude = 5e-324, longitude = 1.5, radiusKm = 30.0, sort = SortOrder.DISTANCE)
+            assertTrue(search(tiny).items.isEmpty())
+            val feed = services.feeds.list().first { it.url.endsWith("saltwater-running-club.ics") }
+            val ics =
+                listOf(
+                    "BEGIN:VCALENDAR",
+                    "BEGIN:VEVENT",
+                    "UID:null-island@example.org",
+                    "DTSTART:20270710T180000Z",
+                    "SUMMARY:Null Island Swim",
+                    "GEO:1e-200;-1e-200",
+                    "END:VEVENT",
+                    "END:VCALENDAR",
+                ).joinToString("\r\n")
+            services.ingest.store(feed, services.ingest.parse(feed, ics, feed.url))
+            val near = search(SearchQuery(latitude = 0.0, longitude = 1e-300, radiusKm = 1.0, sort = SortOrder.DISTANCE)).items
+            assertEquals(listOf("Null Island Swim"), near.map { it.title })
+            assertEquals(0.0, near.single().distanceKm)
+        }
+
+    @Test
     fun aChangedListingUpdatesTheEvent() =
         runBlocking {
             val feed = services.feeds.list().first { it.url.endsWith("saltwater-running-club.ics") }

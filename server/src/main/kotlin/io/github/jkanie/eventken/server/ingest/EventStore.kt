@@ -9,6 +9,7 @@ import io.github.jkanie.eventken.server.db.prepare
 import io.github.jkanie.eventken.server.db.single
 import io.github.jkanie.eventken.server.db.textArray
 import io.github.jkanie.eventken.server.db.update
+import io.github.jkanie.eventken.server.events.SearchSql
 import java.sql.Connection
 import kotlin.time.Instant
 
@@ -215,8 +216,8 @@ object EventStore {
             event.timeZone,
             event.venue,
             event.address,
-            event.latitude,
-            event.longitude,
+            event.latitude?.let(SearchSql::nearZero),
+            event.longitude?.let(SearchSql::nearZero),
             SqlArray(event.categories),
             event.url,
             event.organiser,

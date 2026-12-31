@@ -151,6 +151,16 @@ internal object SearchSql {
 
     private const val KM_PER_DEGREE = Geo.EARTH_RADIUS_KM * kotlin.math.PI / 180
 
+    /** Below this many degrees (0.1 mm), a latitude or longitude counts as 0. See [nearZero]. */
+    private const val MIN_DEGREES = 1e-9
+
+    /**
+     * PostgreSQL stops a query with "value out of range: underflow" when a float8 sum, product or power
+     * comes out as 0 from inputs that are not 0, such as for a latitude of 1e-200. As 0, such a value
+     * keeps every step of the distance formula above that point.
+     */
+    fun nearZero(degrees: Double): Double = if (abs(degrees) < MIN_DEGREES) 0.0 else degrees
+
     // The haversine formula, as in Geo.haversineKm, so the server and the apps agree on distances.
     private val DISTANCE =
         """
@@ -166,7 +176,9 @@ internal object SearchSql {
         query: SearchQuery,
         now: Instant,
     ): Built {
-        val params = mutableListOf<Any?>(query.latitude, query.longitude, query.text)
+        val lat = query.latitude?.let(::nearZero)
+        val lon = query.longitude?.let(::nearZero)
+        val params = mutableListOf<Any?>(lat, lon, query.text)
         val where = mutableListOf<String>()
 
         // Without a start of the range, the search shows events that have not ended yet.
@@ -186,8 +198,6 @@ internal object SearchSql {
         val radius = query.radiusKm
         var outerWhere = ""
         val outerParams = mutableListOf<Any?>()
-        val lat = query.latitude
-        val lon = query.longitude
         if (radius != null && lat != null && lon != null) {
             // A box around the point first, so the index on (latitude, longitude) cuts the rows
             // before the exact distance is worked out.

@@ -1,5 +1,7 @@
 # eventken
 
+[![CI](https://github.com/jkanie/eventken/actions/workflows/ci.yml/badge.svg)](https://github.com/jkanie/eventken/actions/workflows/ci.yml)
+
 Event search in Kotlin. A server reads public event listings from iCalendar feeds and from schema.org Event data in web pages, merges the same event seen in 2 sources, then serves full-text search with filters for distance, dates, categories. An Android app and a desktop app, built on 1 shared Kotlin Multiplatform module, search events, keep saved events for offline use, set reminders.
 
 The name: "ken" is the range of what you can see and know (Old English *cennan*, Old Norse *kenna*), and eventken widens it for what is on near you.
@@ -213,6 +215,8 @@ EVENTKEN_TEST_JDBC_URL=jdbc:postgresql://localhost:5432/eventken ./gradlew :serv
 ./gradlew ktlintCheck
 ./gradlew build                            # all of the above that this machine can run
 ```
+
+Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Monday at 09:19 UTC. A break that comes from a new release of a tool, a package, the runner image then shows within a week, with no push needed.
 
 | Module | Tests | What they cover |
 |---|---|---|

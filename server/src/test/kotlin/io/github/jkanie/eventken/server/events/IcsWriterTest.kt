@@ -56,6 +56,18 @@ class IcsWriterTest {
     }
 
     @Test
+    fun coordinatesNearZeroAreWrittenWithoutAnExponent() {
+        // Double.toString gave GEO:5.0E-4;-9.0E-4, which RFC 5545's FLOAT does not allow.
+        val nearNullIsland = concert.copy(summary = concert.summary.copy(latitude = 0.0005, longitude = -0.0009))
+        val text = IcsWriter.write(nearNullIsland, "events.example.org", now)
+        assertTrue("GEO:0.0005;-0.0009\r\n" in text)
+        val event = parser.parse(text).single()
+        assertEquals(0.0005, event.latitude)
+        assertEquals(-0.0009, event.longitude)
+        assertEquals(listOf("48.4236", "0", "-123.3702", "90"), listOf(48.4236, 0.0, -123.3702, 90.0).map(IcsWriter::float))
+    }
+
+    @Test
     fun anAllDayEventIsWrittenAsDatesInItsOwnZone() {
         // An all-day event on 12 July in Vancouver starts at 07:00 UTC.
         val market =

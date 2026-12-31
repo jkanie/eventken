@@ -1,6 +1,7 @@
 package io.github.jkanie.eventken.server.events
 
 import io.github.jkanie.eventken.shared.model.EventDetail
+import java.math.BigDecimal
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -65,13 +66,19 @@ object IcsWriter {
         lines += "SUMMARY:${escape(event.title)}"
         detail.description?.let { lines += "DESCRIPTION:${escape(it)}" }
         listOfNotNull(event.venue, event.address).joinToString(", ").ifEmpty { null }?.let { lines += "LOCATION:${escape(it)}" }
-        if (event.latitude != null && event.longitude != null) lines += "GEO:${event.latitude};${event.longitude}"
+        if (event.latitude != null && event.longitude != null) lines += "GEO:${float(event.latitude!!)};${float(event.longitude!!)}"
         if (event.categories.isNotEmpty()) lines += "CATEGORIES:${event.categories.joinToString(",") { escape(it) }}"
         event.url?.let { lines += "URL:$it" }
         lines += "STATUS:${if (event.cancelled) "CANCELLED" else "CONFIRMED"}"
         lines += "END:VEVENT"
         return lines
     }
+
+    /**
+     * RFC 5545 section 3.3.7: digits with an optional decimal part, never an exponent. Double.toString gives
+     * 5.0E-4 for a coordinate below 0.001, such as a venue within 0.001 degrees of the equator or of the prime meridian.
+     */
+    fun float(value: Double): String = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 
     private fun utc(at: Instant): String = dateTime.format(at.toJavaInstant().atOffset(ZoneOffset.UTC))
 

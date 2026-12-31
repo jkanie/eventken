@@ -68,4 +68,9 @@ dependencies {
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    constraints {
+        // Robolectric 4.17 brings Guava 33.6.0, which GHSA-xxph-c9ww-hj94 affects. 33.7.2 has the fix.
+        testImplementation(libs.guava)
+    }
 }

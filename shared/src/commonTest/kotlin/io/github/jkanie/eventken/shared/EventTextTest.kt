@@ -60,5 +60,14 @@ class EventTextTest {
     fun places() {
         assertEquals("Harbourside Hall, 100 Wharf Lane", EventText.placeText(concert))
         assertNull(EventText.placeText(concert.copy(venue = null, address = null)))
+        assertEquals("100 Wharf Lane", EventText.placeText(concert.copy(venue = null)))
+        assertEquals("Harbourside Hall", EventText.placeText(concert.copy(venue = "Harbourside Hall", address = "harbourside hall")))
+    }
+
+    @Test
+    fun placeNamesTheStreetOnceWhenTheVenueHoldsIt() {
+        // As the seeded merge gives it: venue from iCalendar's LOCATION, address from JSON-LD.
+        val merged = concert.copy(venue = "Harbourside Hall, 100 Wharf Lane", address = "100 Wharf Lane, Victoria, BC, CA")
+        assertEquals("Harbourside Hall, 100 Wharf Lane, Victoria, BC, CA", EventText.placeText(merged))
     }
 }

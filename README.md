@@ -4,6 +4,10 @@
 
 Event search in Kotlin. A server reads public event listings from iCalendar feeds and from schema.org Event data in web pages, merges the same event seen in 2 sources, then serves full-text search with filters for distance, dates, categories. An Android app and a desktop app, built on 1 shared Kotlin Multiplatform module, search events, keep saved events for offline use, set reminders.
 
+![The desktop app: a search with no words lists the 14 sample events by date, with the place of each](docs/images/desktop-search.png)
+
+The desktop app on the made-up sample feeds that `./gradlew :server:devSeed` loads. The concert came from 2 feeds and was merged, hence "2 sources".
+
 The name: "ken" is the range of what you can see and know (Old English *cennan*, Old Norse *kenna*), and eventken widens it for what is on near you.
 
 ## What it does
@@ -221,9 +225,9 @@ Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Mon
 | Module | Tests | What they cover |
 |---|---|---|
 | server | 140 | iCalendar and JSON-LD parsing of the sample feeds, the iCalendar files of 1 event and of a page of results (read back with the parser), recurring rules (a moved and a cancelled week, a daylight-saving change, monthly and yearly rules, the 12-month window), matching, merging, the address guard, robots.txt, the fetcher against a local HTTP server (redirects, 304, size limit, robots.txt), ingest and search against PostgreSQL, the HTTP API through the shared client. |
-| shared on the JVM | 41 | Query rules, reminder rules across time zones, the API client against a mock engine, the SQLite cache, the screen state models, date and distance text. |
+| shared on the JVM | 42 | Query rules, reminder rules across time zones, the API client against a mock engine, the SQLite cache, the screen state models, date and distance text. |
 | desktopApp | 4 | The real Compose screens, rendered off-screen against a fake server: search, open, save, the saved list, the organiser screen with the token. |
-| shared on Android | 32 | The common tests again, on the Android target, so the shared code is checked on both platforms. |
+| shared on Android | 33 | The common tests again, on the Android target, so the shared code is checked on both platforms. |
 | androidApp | 11 | Robolectric and Compose UI tests on the API 37 runtime: search, "Near me" with a fake location provider, save, reminders through WorkManager's test driver, the calendar intent, the notification worker, the location provider. Android lint reports 0 issues. |
 
 ## Project layout

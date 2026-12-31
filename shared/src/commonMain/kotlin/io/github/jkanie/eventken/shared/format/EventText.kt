@@ -68,5 +68,18 @@ object EventText {
             else -> "${km.roundToInt()} km"
         }
 
-    fun placeText(event: EventSummary): String? = listOfNotNull(event.venue, event.address).distinct().joinToString(", ").ifEmpty { null }
+    /**
+     * The venue, then each part of the address that the venue does not already name. A venue from
+     * iCalendar's LOCATION often holds the street too ("Harbourside Hall, 100 Wharf Lane"), and a merged
+     * event takes its address from JSON-LD ("100 Wharf Lane, Victoria, BC, CA"): the street shows once.
+     */
+    fun placeText(event: EventSummary): String? {
+        val parts = mutableListOf<String>()
+        for (text in listOfNotNull(event.venue, event.address)) {
+            for (part in text.split(',').map { it.trim() }.filter { it.isNotEmpty() }) {
+                if (parts.none { it.equals(part, ignoreCase = true) }) parts += part
+            }
+        }
+        return parts.joinToString(", ").ifEmpty { null }
+    }
 }

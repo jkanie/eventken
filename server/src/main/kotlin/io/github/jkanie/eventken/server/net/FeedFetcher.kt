@@ -6,6 +6,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okio.ByteString.Companion.decodeHex
 import java.io.IOException
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
@@ -166,11 +167,26 @@ class FeedFetcher(
         source.request(limit + 1)
         val buffer = source.buffer
         if (buffer.size > limit && !truncate) throw FetchException("Feed is larger than $limit bytes.")
-        val charset = body.contentType()?.charset() ?: Charsets.UTF_8
-        return buffer.readString(minOf(buffer.size, limit), charset)
+        var size = minOf(buffer.size, limit)
+        // A byte order mark names the encoding and wins over the Content-Type header, as it does in a browser.
+        // Left in, it came out as U+FEFF before BEGIN:VCALENDAR, and the feed was refused as not iCalendar.
+        val bom = BOMS.firstOrNull { (mark, _) -> size >= mark.size && buffer.rangeEquals(0, mark) }
+        val charset = bom?.second ?: body.contentType()?.charset() ?: Charsets.UTF_8
+        if (bom != null) {
+            buffer.skip(bom.first.size.toLong())
+            size -= bom.first.size
+        }
+        return buffer.readString(size, charset)
     }
 
     companion object {
+        private val BOMS =
+            listOf(
+                "EFBBBF".decodeHex() to Charsets.UTF_8,
+                "FEFF".decodeHex() to Charsets.UTF_16BE,
+                "FFFE".decodeHex() to Charsets.UTF_16LE,
+            )
+
         const val PRODUCT_TOKEN = "eventken"
         const val USER_AGENT = "eventken/0.1 (+https://github.com/jkanie/eventken)"
         const val MAX_REDIRECTS = 5

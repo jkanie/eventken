@@ -50,6 +50,16 @@ class FeedFetcherTest {
         close()
     }
 
+    private fun HttpExchange.sendBytes(
+        bytes: ByteArray,
+        contentType: String,
+    ) {
+        responseHeaders.add("Content-Type", contentType)
+        sendResponseHeaders(200, bytes.size.toLong())
+        responseBody.use { it.write(bytes) }
+        close()
+    }
+
     private val localGuard = TargetGuard(allowPrivateTargets = true)
 
     @Test
@@ -137,6 +147,22 @@ class FeedFetcherTest {
             routes["/feed.ics"] = { it.send(200, "x") }
             assertFailsWith<TargetRefusedException> { FeedFetcher(TargetGuard(false)).fetch("http://127.0.0.1:$port/feed.ics") }
             assertTrue(requests.isEmpty())
+        }
+
+    @Test
+    fun aByteOrderMarkNamesTheEncodingAndIsDropped() =
+        runBlocking {
+            val text = "BEGIN:VCALENDAR\r\nSUMMARY:Fête\r\n"
+            val utf8 = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + text.toByteArray(Charsets.UTF_8)
+            val utf16 = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
+            routes["/utf8.ics"] = { it.sendBytes(utf8, "text/calendar") }
+            // The header names the wrong charset: the byte order mark wins, as in a browser.
+            routes["/utf16.ics"] = { it.sendBytes(utf16, "text/calendar; charset=utf-8") }
+            for (name in listOf("utf8", "utf16")) {
+                val result = FeedFetcher(localGuard).fetch("http://127.0.0.1:$port/$name.ics")
+                assertIs<FetchResult.Fetched>(result)
+                assertEquals(text, result.body, name)
+            }
         }
 
     @Test

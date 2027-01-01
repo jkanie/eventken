@@ -101,6 +101,9 @@ class TargetGuard(
             listOf(
                 range("::/128", "the unspecified address"),
                 range("::1/128", "a loopback address"),
+                // NAT64 for 1 network's own use (RFC 8215): where the IPv4 address sits in it depends on that
+                // network, so the whole prefix is refused, as flagken and statuskeel do.
+                range("64:ff9b:1::/48", "a local-use NAT64 address"),
                 range("100::/64", "a discard-only address"),
                 range("2001::/23", "a reserved address"),
                 range("2001:db8::/32", "a documentation address"),

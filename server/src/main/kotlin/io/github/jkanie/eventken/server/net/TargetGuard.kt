@@ -105,8 +105,11 @@ class TargetGuard(
                 // network, so the whole prefix is refused, as flagken and statuskeel do.
                 range("64:ff9b:1::/48", "a local-use NAT64 address"),
                 range("100::/64", "a discard-only address"),
+                range("100:0:0:1::/64", "a dummy address"),
                 range("2001::/23", "a reserved address"),
                 range("2001:db8::/32", "a documentation address"),
+                range("3fff::/20", "a documentation address"),
+                range("5f00::/16", "a segment routing (SRv6) address"),
                 range("fc00::/7", "a private (unique local) address"),
                 range("fe80::/10", "a link-local address"),
                 range("fec0::/10", "a site-local address"),

@@ -147,4 +147,30 @@ class IcsParserTest {
         assertEquals(0, parser.parse(text).size)
         assertFailsWith<FeedParseException> { parser.parse("<html>not a calendar</html>") }
     }
+
+    @Test
+    fun refusesAFeedPastTheEventLimitWithoutExpandingAllOfIt() {
+        // 5 MB of daily events: some 52,000 VEVENTs, each with up to 400 occurrences. Expanded in full, this ran out of
+        // memory. The parser stops at the limit.
+        val feed = StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n")
+        var count = 0
+        while (feed.length < 5 * 1024 * 1024 - 200) {
+            count++
+            feed.append(
+                "BEGIN:VEVENT\r\nUID:e$count@x\r\nDTSTART:20270701T100000Z\r\nRRULE:FREQ=DAILY\r\nSUMMARY:E$count\r\nEND:VEVENT\r\n",
+            )
+        }
+        feed.append("END:VCALENDAR\r\n")
+        val error = assertFailsWith<FeedParseException> { parser.parse(feed.toString()) }
+        assertEquals("Feed has more than ${IngestService.MAX_EVENTS_PER_FEED} events.", error.message)
+    }
+
+    @Test
+    fun takesAFeedAtTheEventLimit() {
+        val small = IcsParser(clock = FixedClock(Instant.parse("2027-07-01T00:00:00Z")), maxEvents = 10)
+        val events = (1..10).joinToString("") { "BEGIN:VEVENT\r\nUID:e$it@x\r\nDTSTART:20270701T100000Z\r\nSUMMARY:E$it\r\nEND:VEVENT\r\n" }
+        assertEquals(10, small.parse("BEGIN:VCALENDAR\r\n${events}END:VCALENDAR\r\n").size)
+        val more = events + "BEGIN:VEVENT\r\nUID:e11@x\r\nDTSTART:20270701T100000Z\r\nSUMMARY:E11\r\nEND:VEVENT\r\n"
+        assertFailsWith<FeedParseException> { small.parse("BEGIN:VCALENDAR\r\n${more}END:VCALENDAR\r\n") }
+    }
 }

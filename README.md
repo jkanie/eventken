@@ -203,7 +203,7 @@ A bad query gets 400 with every problem in 1 message, for example `{"error":"inv
 - Only admins add feed URLs, and the server fetches nothing else.
 - The address guard (`server/.../net/TargetGuard.kt`) refuses private, loopback, link-local, shared, documentation, benchmarking, multicast, reserved ranges for IPv4 and IPv6, plus IPv6 forms that carry an IPv4 address (`::ffff:127.0.0.1`, NAT64, 6to4). It refuses a host when any of its addresses is blocked. OkHttp then connects only to the addresses the guard approved, so DNS cannot change the answer between check and connection. Redirects are followed by hand, at most 5, each through the guard and the robots.txt of its own site.
 - Feed fetches skip any HTTP proxy, because a proxy would resolve names itself, out of the guard's sight. ROADMAP.md item 9 plans proxy support that keeps the guard.
-- Limits: 5 MiB per feed, 5,000 events per feed, 60 seconds per fetch. A feed over a limit fails, and the feed status records the error.
+- Limits: 5 MiB per feed, 5,000 events per feed, 60 seconds per fetch. A feed over a limit fails, and the feed status records the error. The event limit is checked while recurring events are expanded, not after, because 5 MiB of daily events would expand to millions.
 - The token check runs in constant time (`MessageDigest.isEqual`).
 - No attendee data is stored. The iCalendar parser drops `ATTENDEE` lines and keeps only the organiser's display name, never the e-mail address. A test checks the database for addresses after a seed.
 - All sample data in `fixtures/` is made up: organisations, venues, events. Addresses use the reserved `example.org` and `.example` domains. The sample events sit around Victoria, BC, so the distance search has real coordinates to work with.
@@ -224,7 +224,7 @@ Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Mon
 
 | Module | Tests | What they cover |
 |---|---|---|
-| server | 145 | iCalendar and JSON-LD parsing of the sample feeds, the iCalendar files of 1 event and of a page of results (read back with the parser), recurring rules (a moved and a cancelled week, a daylight-saving change, monthly and yearly rules, the 12-month window), matching, merging, the address guard, robots.txt, the fetcher against a local HTTP server (redirects, 304, size limit, robots.txt), ingest and search against PostgreSQL, NUL characters, coordinates near 0, the HTTP API through the shared client. |
+| server | 147 | iCalendar and JSON-LD parsing of the sample feeds, the iCalendar files of 1 event and of a page of results (read back with the parser), recurring rules (a moved and a cancelled week, a daylight-saving change, monthly and yearly rules, the 12-month window), matching, merging, the address guard, robots.txt, the fetcher against a local HTTP server (redirects, 304, size limit, robots.txt), ingest and search against PostgreSQL, NUL characters, coordinates near 0, the HTTP API through the shared client, the 5,000-event limit stopping a 5 MiB feed early. |
 | shared on the JVM | 43 | Query rules, reminder rules across time zones, the API client against a mock engine, the SQLite cache, the screen state models, date and distance text. |
 | desktopApp | 4 | The real Compose screens, rendered off-screen against a fake server: search, open, save, the saved list, the organiser screen with the token. |
 | shared on Android | 34 | The common tests again, on the Android target, so the shared code is checked on both platforms. |

@@ -28,6 +28,8 @@ import kotlin.time.Instant
 class IcsParser(
     private val defaultZone: ZoneId = ZoneOffset.UTC,
     private val clock: Clock = Clock.System,
+    /** Past this many events the feed is refused as soon as it is reached, before the rest are expanded. */
+    private val maxEvents: Int = IngestService.MAX_EVENTS_PER_FEED,
 ) {
     data class Property(
         val name: String,
@@ -97,6 +99,9 @@ class IcsParser(
 
         val events = mutableListOf<ParsedEvent>()
         for (props in components) {
+            // 1 VEVENT adds at most MAX_OCCURRENCES events, so the list stays near the limit. A 5 MB feed of daily
+            // events holds some 52,000 VEVENTs: expanded in full, they ran the JVM out of memory.
+            if (events.size > maxEvents) throw FeedParseException("Feed has more than $maxEvents events.")
             val event = toEvent(props, calendarZone) ?: continue
             val uid = props.uid()
             val rrule = props.firstOrNull { it.name == "RRULE" }
@@ -154,6 +159,7 @@ class IcsParser(
                         )
                 }
         }
+        if (events.size > maxEvents) throw FeedParseException("Feed has more than $maxEvents events.")
         return events
     }
 

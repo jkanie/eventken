@@ -26,7 +26,7 @@ The name: "ken" is the range of what you can see and know (Old English *cennan*,
 - Adds distance from a point, filters by radius, sorts nearest first. Filters by date range (by default, events that have not ended yet) and by category. Hides cancelled events unless asked.
 - Fetches all feeds on a schedule, up to 4 at once, with conditional requests (`ETag`, `Last-Modified`) so an unchanged feed costs the publisher 1 short reply. Listings that leave a feed leave the search too.
 - Refuses feed URLs that point at private, loopback, link-local, reserved addresses. It checks when an admin saves the URL, then again on every connection, after DNS and after each redirect. `ALLOW_PRIVATE_TARGETS` turns this off for local work.
-- Obeys robots.txt (RFC 9309) and names itself in every request: `eventken/0.1 (+https://github.com/jkanie/eventken)`.
+- Obeys robots.txt (RFC 9309) and names itself in every request: `eventken/0.1 (+https://github.com/jkanie/eventken)`. Rules and paths are compared percent-encoded, as section 2.2.2 of the RFC asks, so a rule written as `/fêtes/` covers the URL `/f%C3%AAtes/`, and a byte order mark at the start of the file is skipped.
 - Protects admin endpoints with a bearer token from the environment. With no token set, they answer 503.
 - Describes the JSON API in OpenAPI 3, with a Swagger UI at `/docs`.
 
@@ -224,7 +224,7 @@ Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Mon
 
 | Module | Tests | What they cover |
 |---|---|---|
-| server | 148 | iCalendar and JSON-LD parsing of the sample feeds, the iCalendar files of 1 event and of a page of results (read back with the parser), recurring rules (a moved and a cancelled week, a daylight-saving change, monthly and yearly rules, the 12-month window), matching, merging, the address guard, robots.txt, the fetcher against a local HTTP server (redirects, 304, size limit, robots.txt), ingest and search against PostgreSQL, NUL characters, coordinates near 0, events at the east and west edges of a 500 km circle, the HTTP API through the shared client, the 5,000-event limit stopping a 5 MiB feed early. |
+| server | 150 | iCalendar and JSON-LD parsing of the sample feeds, the iCalendar files of 1 event and of a page of results (read back with the parser), recurring rules (a moved and a cancelled week, a daylight-saving change, monthly and yearly rules, the 12-month window), matching, merging, the address guard, robots.txt (percent-encoded rules and paths, a byte order mark), the fetcher against a local HTTP server (redirects, 304, size limit, robots.txt), ingest and search against PostgreSQL, NUL characters, coordinates near 0, events at the east and west edges of a 500 km circle, the HTTP API through the shared client, the 5,000-event limit stopping a 5 MiB feed early. |
 | shared on the JVM | 43 | Query rules, reminder rules across time zones, the API client against a mock engine, the SQLite cache, the screen state models, date and distance text. |
 | desktopApp | 4 | The real Compose screens, rendered off-screen against a fake server: search, open, save, the saved list, the organiser screen with the token. |
 | shared on Android | 34 | The common tests again, on the Android target, so the shared code is checked on both platforms. |

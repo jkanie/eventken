@@ -2,6 +2,7 @@ package io.github.jkanie.eventken.server.ingest
 
 import io.github.jkanie.eventken.server.support.Fixtures
 import org.junit.jupiter.api.Test
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -68,6 +69,21 @@ class JsonLdParserTest {
         assertEquals(Instant.parse("2027-07-24T00:00:00Z"), swap.startsAt)
         assertEquals(Instant.parse("2027-07-25T00:00:00Z"), swap.endsAt)
         assertEquals(listOf("market"), swap.categories)
+    }
+
+    @Test
+    fun anAllDayEventOnTheDayDaylightTimeEndsRunsToTheStartOfTheNextDay() {
+        // 7 November 2027 lasts 25 hours in Los Angeles. Its end is midnight on the 8th, not 24 hours after its start,
+        // which is 23:00 on the 7th. 14 March 2027 lasts 23 hours.
+        val page =
+            """<script type="application/ld+json">[
+              {"@type": "Event", "name": "Fall back fair", "startDate": "2027-11-07"},
+              {"@type": "Event", "name": "Spring fair", "startDate": "2027-03-13", "endDate": "2027-03-14"}
+            ]</script>"""
+        val events = JsonLdParser(ZoneId.of("America/Los_Angeles")).parse(page, "https://example.org/").associateBy { it.title }
+        assertEquals(Instant.parse("2027-11-07T07:00:00Z"), events.getValue("Fall back fair").startsAt)
+        assertEquals(Instant.parse("2027-11-08T08:00:00Z"), events.getValue("Fall back fair").endsAt)
+        assertEquals(Instant.parse("2027-03-15T07:00:00Z"), events.getValue("Spring fair").endsAt)
     }
 
     @Test

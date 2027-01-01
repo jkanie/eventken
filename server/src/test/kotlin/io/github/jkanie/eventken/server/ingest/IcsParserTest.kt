@@ -60,6 +60,43 @@ class IcsParserTest {
     }
 
     @Test
+    fun aDayIsACalendarDayInTheEventsZoneAroundAChangeOfDaylightTime() {
+        val events =
+            parser
+                .parse(
+                    """
+                    BEGIN:VCALENDAR
+                    X-WR-TIMEZONE:America/Los_Angeles
+                    BEGIN:VEVENT
+                    UID:fall-back
+                    SUMMARY:Fall back fair
+                    DTSTART;VALUE=DATE:20271107
+                    END:VEVENT
+                    BEGIN:VEVENT
+                    UID:spring
+                    SUMMARY:Spring fair
+                    DTSTART;VALUE=DATE:20270314
+                    END:VEVENT
+                    BEGIN:VEVENT
+                    UID:workshop
+                    SUMMARY:Overnight workshop
+                    DTSTART;TZID=America/Los_Angeles:20271106T100000
+                    DURATION:P1DT2H
+                    END:VEVENT
+                    END:VCALENDAR
+                    """.trimIndent().replace("\n", "\r\n"),
+                ).associateBy { it.externalId }
+        // A date with no DTEND ends at the start of the next day: 25 hours after a day that starts in daylight time and
+        // ends in standard time, 23 hours after 14 March. 24 hours gave 23:00 on 7 November and 01:00 on 15 March.
+        assertEquals(Instant.parse("2027-11-08T08:00:00Z"), events.getValue("fall-back").endsAt)
+        assertEquals(Instant.parse("2027-03-15T07:00:00Z"), events.getValue("spring").endsAt)
+        // P1D is the same time on the next calendar day (RFC 5545 section 3.3.6), and T2H is 2 exact hours: 10:00 PDT
+        // on the 6th plus 1 day is 10:00 PST on the 7th, plus 2 hours is 12:00 PST, 20:00 UTC.
+        assertEquals(Instant.parse("2027-11-06T17:00:00Z"), events.getValue("workshop").startsAt)
+        assertEquals(Instant.parse("2027-11-07T20:00:00Z"), events.getValue("workshop").endsAt)
+    }
+
+    @Test
     fun cancelledStatus() {
         assertTrue(arts.getValue("poetry-lantern-2027@lantern-hill.example").cancelled)
         assertFalse(arts.getValue("open-studio-2027@lantern-hill.example").cancelled)

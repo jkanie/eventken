@@ -8,7 +8,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -197,7 +196,7 @@ class IcsParser(
         val end =
             first("DTEND")?.let { parseDateValue(it, calendarZone) }?.instant
                 ?: first("DURATION")?.let { addDuration(start, it.value) }
-                ?: if (start.allDay) start.plusDays(1) else null
+                ?: if (start.allDay) start.plusDays(1L) else null
         val geo =
             first("GEO")?.value?.split(';', ',')?.mapNotNull { it.trim().toDoubleOrNull() }?.takeIf {
                 it.size == 2 && it[0] in -90.0..90.0 && it[1] in -180.0..180.0
@@ -241,7 +240,16 @@ class IcsParser(
         val allDay: Boolean,
         val zone: ZoneId?,
     ) {
-        fun plusDays(days: Int): Instant = instant + (24 * days).hours
+        /**
+         * The same time [days] calendar days later in the value's own zone (UTC when it has none), as RFC 5545
+         * section 3.3.6 counts a day: a day around a change to or from daylight time lasts 23 or 25 hours, so 24 hours
+         * from the start of 7 November 2027 in Los Angeles is 23:00 the same day.
+         */
+        fun plusDays(days: Long): Instant {
+            val at = instant.toJava().atZone(zone ?: ZoneOffset.UTC)
+            val later = if (allDay) at.toLocalDate().plusDays(days).atStartOfDay(at.zone) else at.plusDays(days)
+            return later.toInstant().toKotlin()
+        }
     }
 
     private fun parseDateValue(
@@ -277,14 +285,14 @@ class IcsParser(
             val tIndex = body.indexOf('T')
             val datePart = if (tIndex >= 0) body.substring(0, tIndex) else body
             val timePart = if (tIndex >= 0) "P" + body.substring(tIndex) else null
-            var seconds = 0L
+            var days = 0L
             if (datePart != "P") {
-                val period = Period.parse(datePart)
-                // RFC 5545 durations use weeks and days only, never months or years.
-                seconds += period.days * 86_400L
+                // RFC 5545 durations use weeks and days only, never months or years. Weeks and days are calendar
+                // days in the start's zone, and the time part is exact (section 3.3.6).
+                days = Period.parse(datePart).days.toLong()
             }
-            if (timePart != null) seconds += Duration.parse(timePart).seconds
-            if (negative) null else start.instant + seconds.seconds
+            val seconds = if (timePart != null) Duration.parse(timePart).seconds else 0L
+            if (negative) null else start.plusDays(days) + seconds.seconds
         }.getOrNull()
     }
 

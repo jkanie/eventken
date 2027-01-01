@@ -15,7 +15,6 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /**
@@ -90,10 +89,11 @@ class JsonLdParser(
             externalId = id ?: url ?: ParsedEvent.fallbackId(title, start.instant),
             title = title,
             startsAt = start.instant,
-            // An all-day endDate names the last day, so the event runs until the end of it.
+            // An all-day endDate names the last day, so the event runs until the start of the next day. That is 23 or
+            // 25 hours after the start of a day on which daylight time begins or ends, not always 24.
             endsAt =
-                end?.let { if (it.allDay) it.instant + 24.hours else it.instant }?.takeIf { it >= start.instant }
-                    ?: if (start.allDay) start.instant + 24.hours else null,
+                end?.let { if (it.allDay) nextDay(it.instant) else it.instant }?.takeIf { it >= start.instant }
+                    ?: if (start.allDay) nextDay(start.instant) else null,
             allDay = start.allDay,
             timeZone = start.zone,
             description = node["description"].text()?.let { Jsoup.parse(it).text() }.clean(),
@@ -114,6 +114,16 @@ class JsonLdParser(
             cancelled = status.endsWith("EventCancelled"),
         )
     }
+
+    private fun nextDay(startOfDay: Instant): Instant =
+        startOfDay
+            .toJava()
+            .atZone(defaultZone)
+            .toLocalDate()
+            .plusDays(1)
+            .atStartOfDay(defaultZone)
+            .toInstant()
+            .toKotlin()
 
     private data class DateValue(
         val instant: Instant,

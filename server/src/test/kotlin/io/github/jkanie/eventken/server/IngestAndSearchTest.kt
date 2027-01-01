@@ -10,6 +10,9 @@ import io.github.jkanie.eventken.shared.search.SortOrder
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -178,6 +181,40 @@ class IngestAndSearchTest {
             assertEquals(listOf("swimming"), event.categories)
             assertEquals("https://example.org/swim", event.url)
             assertEquals(listOf("Harbour Swim"), titles(SearchQuery(text = "harbour swim")))
+        }
+
+    @Test
+    fun aRadiusSearchKeepsEventsAtTheEastAndWestEdgesOfTheCircle() =
+        runBlocking {
+            // The box before the exact distance spanned radius / cos(lat) of longitude, narrower than the
+            // circle away from the equator. These events sit at the east and west edges, just inside or just
+            // outside 500 km.
+            val feed = services.feeds.list().first { it.url.endsWith("saltwater-running-club.ics") }
+            val centres = listOf(48.4236 to -123.3702, 60.0 to 10.0, 70.0 to 25.0, 84.0 to 0.0, -75.0 to 130.0)
+            val lines = mutableListOf("BEGIN:VCALENDAR")
+            centres.forEachIndexed { i, (lat, lon) ->
+                for ((name, km) in listOf("in" to 499.0, "out" to 501.0)) {
+                    val d = km / Geo.EARTH_RADIUS_KM
+                    val edgeLat = Math.toDegrees(asin(sin(Math.toRadians(lat)) / cos(d)))
+                    val edgeLon = Math.toDegrees(asin(sin(d) / cos(Math.toRadians(lat))))
+                    for ((side, sign) in listOf("east" to 1, "west" to -1)) {
+                        lines += "BEGIN:VEVENT"
+                        lines += "UID:edge-$i-$name-$side@example.org"
+                        lines += "DTSTART:20270710T180000Z"
+                        lines += "SUMMARY:Edge $i $name $side"
+                        lines += "GEO:$edgeLat;${lon + sign * edgeLon}"
+                        lines += "END:VEVENT"
+                    }
+                }
+            }
+            lines += "END:VCALENDAR"
+            services.ingest.store(feed, services.ingest.parse(feed, lines.joinToString("\r\n"), feed.url))
+            centres.forEachIndexed { i, (lat, lon) ->
+                val query = SearchQuery(latitude = lat, longitude = lon, radiusKm = 500.0, limit = 100)
+                val edges = search(query).items.filter { it.title.startsWith("Edge $i ") }
+                assertEquals(listOf("Edge $i in east", "Edge $i in west"), edges.map { it.title }.sorted(), "centre $lat, $lon")
+                edges.forEach { assertEquals(499.0, assertNotNull(it.distanceKm), 1e-6) }
+            }
         }
 
     @Test

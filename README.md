@@ -97,7 +97,7 @@ The queries that matter here are PostgreSQL SQL: `websearch_to_tsquery` with wei
 
 ### Why haversine SQL, not earthdistance or PostGIS
 
-The distance is the haversine formula in plain SQL, the same formula the apps use (`shared/.../geo/Geo.kt`), so both sides show the same number. It needs no extension, so it runs on any PostgreSQL, including managed services that limit extensions. A latitude and longitude box narrows rows first through a B-tree index. The spherical model is correct to within 0.5% ([haversine formula](https://en.wikipedia.org/wiki/Haversine_formula)), which is fine for "how far is this event". ROADMAP.md item 3 plans a spatial index for large data sets.
+The distance is the haversine formula in plain SQL, the same formula the apps use (`shared/.../geo/Geo.kt`), so both sides show the same number. It needs no extension, so it runs on any PostgreSQL, including managed services that limit extensions. A latitude and longitude box narrows rows first through a B-tree index. The box holds the whole circle: `asin(sin d / cos lat)` of longitude to each side for a circle of angle `d`, which is wider than `d / cos lat` away from the equator. The spherical model is correct to within 0.5% ([haversine formula](https://en.wikipedia.org/wiki/Haversine_formula)), which is fine for "how far is this event". ROADMAP.md item 3 plans a spatial index for large data sets.
 
 ## Set-up
 
@@ -224,7 +224,7 @@ Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Mon
 
 | Module | Tests | What they cover |
 |---|---|---|
-| server | 147 | iCalendar and JSON-LD parsing of the sample feeds, the iCalendar files of 1 event and of a page of results (read back with the parser), recurring rules (a moved and a cancelled week, a daylight-saving change, monthly and yearly rules, the 12-month window), matching, merging, the address guard, robots.txt, the fetcher against a local HTTP server (redirects, 304, size limit, robots.txt), ingest and search against PostgreSQL, NUL characters, coordinates near 0, the HTTP API through the shared client, the 5,000-event limit stopping a 5 MiB feed early. |
+| server | 148 | iCalendar and JSON-LD parsing of the sample feeds, the iCalendar files of 1 event and of a page of results (read back with the parser), recurring rules (a moved and a cancelled week, a daylight-saving change, monthly and yearly rules, the 12-month window), matching, merging, the address guard, robots.txt, the fetcher against a local HTTP server (redirects, 304, size limit, robots.txt), ingest and search against PostgreSQL, NUL characters, coordinates near 0, events at the east and west edges of a 500 km circle, the HTTP API through the shared client, the 5,000-event limit stopping a 5 MiB feed early. |
 | shared on the JVM | 43 | Query rules, reminder rules across time zones, the API client against a mock engine, the SQLite cache, the screen state models, date and distance text. |
 | desktopApp | 4 | The real Compose screens, rendered off-screen against a fake server: search, open, save, the saved list, the organiser screen with the token. |
 | shared on Android | 34 | The common tests again, on the Android target, so the shared code is checked on both platforms. |

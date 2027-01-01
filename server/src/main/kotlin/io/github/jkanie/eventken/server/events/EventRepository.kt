@@ -19,7 +19,9 @@ import io.github.jkanie.eventken.shared.search.SearchQuery
 import io.github.jkanie.eventken.shared.search.SortOrder
 import java.sql.ResultSet
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.time.Instant
 
 /** Read side: search, 1 event, category counts, the admin counts. */
@@ -149,7 +151,11 @@ internal object SearchSql {
 
     const val SOURCE_COUNT = "(SELECT count(*) FROM event_source s WHERE s.event_id = e.id)"
 
-    private const val KM_PER_DEGREE = Geo.EARTH_RADIUS_KM * kotlin.math.PI / 180
+    /**
+     * Added to each side of the box, about 0.1 m, so that rounding in the box never drops an event that the
+     * exact distance keeps.
+     */
+    private const val BOX_MARGIN_DEGREES = 1e-6
 
     /** Below this many degrees (0.1 mm), a latitude or longitude counts as 0. See [nearZero]. */
     private const val MIN_DEGREES = 1e-9
@@ -200,14 +206,19 @@ internal object SearchSql {
         val outerParams = mutableListOf<Any?>()
         if (radius != null && lat != null && lon != null) {
             // A box around the point first, so the index on (latitude, longitude) cuts the rows
-            // before the exact distance is worked out.
-            val latDelta = radius / KM_PER_DEGREE
+            // before the exact distance is worked out. The box holds the whole circle: on a sphere,
+            // a circle of angle d around latitude lat spans lat - d to lat + d, and, when it holds
+            // no pole, asin(sin d / cos lat) of longitude to each side. That is wider than
+            // d / cos lat, which left out events near the east and west edges of the circle, by up
+            // to 49 km for a 500 km circle at 84.5 degrees north.
+            val angle = radius / Geo.EARTH_RADIUS_KM
+            val latDelta = Math.toDegrees(angle) + BOX_MARGIN_DEGREES
             where += "e.latitude BETWEEN ? AND ?"
             params += lat - latDelta
             params += lat + latDelta
-            val cosLat = cos(Math.toRadians(lat))
-            if (abs(lat) + latDelta < 89.0 && cosLat > 0.01) {
-                val lonDelta = radius / (KM_PER_DEGREE * cosLat)
+            val reach = sin(angle) / cos(Math.toRadians(lat))
+            if (abs(lat) + latDelta < 90.0 && reach < 1.0) {
+                val lonDelta = Math.toDegrees(asin(reach)) + BOX_MARGIN_DEGREES
                 val west = lon - lonDelta
                 val east = lon + lonDelta
                 // A box that crosses the 180th meridian is skipped, and the exact distance alone decides.

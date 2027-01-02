@@ -97,7 +97,7 @@ The queries that matter here are PostgreSQL SQL: `websearch_to_tsquery` with wei
 
 ### Why haversine SQL, not earthdistance or PostGIS
 
-The distance is the haversine formula in plain SQL, the same formula the apps use (`shared/.../geo/Geo.kt`), so both sides show the same number. It needs no extension, so it runs on any PostgreSQL, including managed services that limit extensions. A latitude and longitude box narrows rows first through a B-tree index. The box holds the whole circle: `asin(sin d / cos lat)` of longitude to each side for a circle of angle `d`, which is wider than `d / cos lat` away from the equator. The spherical model is correct to within 0.5% ([haversine formula](https://en.wikipedia.org/wiki/Haversine_formula)), which is fine for "how far is this event". ROADMAP.md item 3 plans a spatial index for large data sets.
+The distance is the haversine formula in plain SQL, the same formula the apps use (`shared/.../geo/Geo.kt`), so both sides show the same number. It needs no extension, so it runs on any PostgreSQL, including managed services that limit extensions. A latitude and longitude box narrows rows first through a B-tree index. The box holds the whole circle: `asin(sin d / cos lat)` of longitude to each side for a circle of angle `d`, which is wider than `d / cos lat` away from the equator. The spherical model is correct to within 0.5% ([haversine formula](https://en.wikipedia.org/wiki/Haversine_formula)), which is fine for "how far is this event". There is no spatial index for large data sets yet.
 
 ## Set-up
 
@@ -202,7 +202,7 @@ A bad query gets 400 with every problem in 1 message, for example `{"error":"inv
 
 - Only admins add feed URLs, and the server fetches nothing else.
 - The address guard (`server/.../net/TargetGuard.kt`) refuses private, loopback, link-local, shared, documentation, benchmarking, multicast, reserved ranges for IPv4 and IPv6 (SRv6 `5f00::/16` and the dummy prefix `100:0:0:1::/64` included), plus IPv6 forms that carry an IPv4 address (`::ffff:127.0.0.1`, NAT64, 6to4) and the whole local-use NAT64 prefix `64:ff9b:1::/48` (RFC 8215). It refuses a host when any of its addresses is blocked. OkHttp then connects only to the addresses the guard approved, so DNS cannot change the answer between check and connection. Redirects are followed by hand, at most 5, each through the guard and the robots.txt of its own site.
-- Feed fetches skip any HTTP proxy, because a proxy would resolve names itself, out of the guard's sight. ROADMAP.md item 9 plans proxy support that keeps the guard.
+- Feed fetches skip any HTTP proxy, because a proxy would resolve names itself, out of the guard's sight. Proxy support that keeps the guard is not built yet.
 - Limits: 5 MiB per feed, 5,000 events per feed, 60 seconds per fetch. A feed over a limit fails, and the feed status records the error. The event limit is checked while recurring events are expanded, not after, because 5 MiB of daily events would expand to millions.
 - The token check runs in constant time (`MessageDigest.isEqual`).
 - No attendee data is stored. The iCalendar parser drops `ATTENDEE` lines and keeps only the organiser's display name, never the e-mail address. A test checks the database for addresses after a seed.

@@ -220,6 +220,8 @@ EVENTKEN_TEST_JDBC_URL=jdbc:postgresql://localhost:5432/eventken ./gradlew :serv
 ./gradlew build                            # all of the above that this machine can run
 ```
 
+A CI job also follows [Set-up](#set-up) as written: it starts PostgreSQL with docker compose, loads the sample feeds, starts the server, then fails unless each search in the Search block finds at least 1 result. It then runs the steps that fetch the sample feeds over real HTTP and fails unless the ingest report says ok for all 4 feeds. `scripts/readme_check.py` reads the blocks from this file, such that a README step that stops working fails CI.
+
 Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Monday at 09:19 UTC. A break that comes from a new release of a tool, a package, the runner image then shows within a week, with no push needed.
 
 | Module | Tests | What they cover |
